@@ -2,14 +2,14 @@ import { formatEvap, formatInches, formatTemp, formatWind } from './units.js';
 
 const PRESETS = {
   '1:1': {
-    '1080p': { w: 1080, h: 1080, fps: 30, bps: 16_000_000 },
-    '2k':    { w: 1440, h: 1440, fps: 30, bps: 28_000_000 },
-    '4k':    { w: 2160, h: 2160, fps: 30, bps: 48_000_000 },
+    '1080p': { w: 1080, h: 1080, fps: 30, bps: 10_000_000 },
+    '2k':    { w: 1440, h: 1440, fps: 30, bps: 18_000_000 },
+    '4k':    { w: 2160, h: 2160, fps: 30, bps: 30_000_000 },
   },
   '16:9': {
-    '1080p': { w: 1920, h: 1080, fps: 30, bps: 16_000_000 },
-    '2k':    { w: 2560, h: 1440, fps: 30, bps: 28_000_000 },
-    '4k':    { w: 3840, h: 2160, fps: 30, bps: 48_000_000 },
+    '1080p': { w: 1920, h: 1080, fps: 30, bps: 10_000_000 },
+    '2k':    { w: 2560, h: 1440, fps: 30, bps: 18_000_000 },
+    '4k':    { w: 3840, h: 2160, fps: 30, bps: 30_000_000 },
   },
 };
 
@@ -59,9 +59,11 @@ export class ShowcaseRecorder {
     this._compCtx = null;
     this._saved = null;
     this._startTime = 0;
+    this._lastCaptureMs = 0;
+    this._videoTrack = null;
     this._aspectMode = '1:1';
-    this._resMode = '2k';
-    this._cfg = PRESETS['1:1']['2k'];
+    this._resMode = '1080p';
+    this._cfg = PRESETS['1:1']['1080p'];
   }
 
   getPresetConfig(aspectMode, resMode) {
@@ -103,7 +105,8 @@ export class ShowcaseRecorder {
     camera.updateProjectionMatrix();
     controls.enabled = false;
 
-    const stream = this._compCanvas.captureStream(fps);
+    const stream = this._compCanvas.captureStream(0);
+    this._videoTrack = stream.getVideoTracks()[0] || null;
     this._chunks = [];
     try {
       this._mediaRecorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: bps });
@@ -129,13 +132,19 @@ export class ShowcaseRecorder {
     };
 
     this._startTime = performance.now();
+    this._lastCaptureMs = 0;
     this.recording = true;
-    this._mediaRecorder.start(250);
+    this._mediaRecorder.start(1000);
   }
 
   tick({ camera, controls, scene, state, evalRes, updateFrustum }) {
     if (!this.recording) return;
-    const elapsed = (performance.now() - this._startTime) / 1000;
+    const now = performance.now();
+    // Pace capture strictly at 30 fps (33.3ms) to cut GPU->2D readback in half and eliminate stutter!
+    if (this._lastCaptureMs && now - this._lastCaptureMs < 32) return;
+    this._lastCaptureMs = now;
+
+    const elapsed = (now - this._startTime) / 1000;
     const p = Math.min(1, elapsed / this.durationSec);
     this.onProgress?.(p);
 
@@ -215,6 +224,10 @@ export class ShowcaseRecorder {
     ctx.font = `500 ${Math.round(12 * s)}px "IBM Plex Mono", monospace`;
     ctx.fillText(metricsLine, w - pad - 20 * s - ctx.measureText(metricsLine).width, boxY + boxH - 12 * s);
     ctx.restore();
+
+    if (this._videoTrack && typeof this._videoTrack.requestFrame === 'function') {
+      this._videoTrack.requestFrame();
+    }
 
     if (p >= 1) this.stop({ camera, controls, updateFrustum });
   }
