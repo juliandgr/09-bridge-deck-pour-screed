@@ -11,7 +11,7 @@ Standalone interactive 3D diorama illustrating bridge deck concrete placement, A
 - **Dawn River Valley 3D Diorama:** Layered bedrock/clay river channel, reflective dawn water with ripples, drifting valley mist, 44 low-poly pines/birches, granite riprap abutments, twin hammerhead river piers, animated Bid-Well truss roller screed, concrete boom pump truck, spinning ready-mix trucks, and dawn light towers.
 - **Dual Unit System:** Live **US Customary / SI Metric** toggle (`°F`/`°C`, `mph`/`km/h`, `lb/ft²/h`/`kg/m²/h`, `in`/`mm`).
 - **Performance:** Vanilla Three.js + Vite ES modules, capped pixel ratio (`1.5`), baked shadow map (`autoUpdate = false`), zero per-frame allocations, and zero live-HUD backdrop blurs.
-- **Discreet Video Export:** Press `R` (or click the small footer `Rec` trigger) to run a 16-second automated orbit export in `1:1` or `16:9` at `1080p`, `2K`, or `4K`.
+- **Discreet Video Export:** Press `R` (or click the small footer `Rec` trigger) to run a 30-second automated orbit export in `1:1` or `16:9` at `1080p`, `2K`, or `4K`.
 
 ## Local Development
 
