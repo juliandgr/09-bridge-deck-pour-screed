@@ -606,8 +606,17 @@ export function buildBridgeDeckDiorama(scene, options = {}) {
   const mixer1 = buildMixerTruck(-24.8, 2.35, 0.18);
   const mixer2 = buildMixerTruck(24.2, 2.15, Math.PI);
 
-  // D. 2 Dawn Work-Zone Light Towers
+  // D. 2 Work-Zone Light Towers with real warm PointLight pools & volumetric light cones (ON at Dawn/Dusk, OFF at Midday!)
   const glowMat = new THREE.MeshBasicMaterial({ color: '#FFF3C4' });
+  const coneMat = new THREE.MeshBasicMaterial({
+    color: '#FFE6A8',
+    transparent: true,
+    opacity: 0.14,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const towerLights = [];
+  const towerCones = [];
   [[-20.6, 4.8], [20.6, -4.8]].forEach(([lx, lz]) => {
     const lt = new THREE.Group();
     lt.position.set(lx, Y_BANK + 0.30, lz);
@@ -622,8 +631,24 @@ export function buildBridgeDeckDiorama(scene, options = {}) {
     const head = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.45, 1.45), glowMat);
     head.position.y = 5.8;
     lt.add(head);
+
+    const pt = new THREE.PointLight('#FFD79A', 42, 28, 1.4);
+    pt.position.set(0, 5.5, 0);
+    lt.add(pt);
+    towerLights.push(pt);
+
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(4.2, 6.2, 12, 1, true), coneMat);
+    cone.position.set(0, 2.7, 0);
+    lt.add(cone);
+    towerCones.push(cone);
+
     scene.add(lt);
   });
+
+  // Also add a warm work-light glow mounted on the Bid-Well Screed for Dawn/Dusk pours
+  const screedLight = new THREE.PointLight('#FFE2A8', 28, 18, 1.5);
+  screedLight.position.set(0, 2.4, 0);
+  screedGroup.add(screedLight);
 
   // Drifting valley fog wisps above the dawn river channel
   const fogRibbonMat = new THREE.MeshBasicMaterial({
@@ -652,14 +677,73 @@ export function buildBridgeDeckDiorama(scene, options = {}) {
 
   let _lastTime = 0;
   let _lastGeomSig = '';
+  let _lastTod = '';
   const _hoseTop = new THREE.Vector3();
   const _elbow = new THREE.Vector3();
+
+  function applyTimeOfDayLighting(tod) {
+    if (tod === 'midday') {
+      scene.background.set('#2D3F4E');
+      scene.fog.color.set('#2D3F4E');
+      hemiLight.color.set('#EEF7FF');
+      hemiLight.groundColor.set('#7A6D5D');
+      hemiLight.intensity = 1.05;
+      sunLight.color.set('#FFF8EB');
+      sunLight.intensity = 2.85;
+      sunLight.position.set(16, 62, 18);
+      coolFill.color.set('#B4D4F2');
+      coolFill.intensity = 0.55;
+      glowMat.color.set('#7E868C');
+      towerLights.forEach((l) => (l.intensity = 0));
+      towerCones.forEach((c) => (c.visible = false));
+      screedLight.intensity = 0;
+      fogRibbonMat.opacity = 0.04;
+    } else if (tod === 'dusk') {
+      scene.background.set('#1E2332');
+      scene.fog.color.set('#1E2332');
+      hemiLight.color.set('#A8B4DC');
+      hemiLight.groundColor.set('#5A463B');
+      hemiLight.intensity = 0.82;
+      sunLight.color.set('#FFA76B');
+      sunLight.intensity = 2.25;
+      sunLight.position.set(-42, 20, 26);
+      coolFill.color.set('#7596C9');
+      coolFill.intensity = 0.62;
+      glowMat.color.set('#FFE9AD');
+      towerLights.forEach((l) => (l.intensity = 38));
+      towerCones.forEach((c) => (c.visible = true));
+      screedLight.intensity = 24;
+      fogRibbonMat.opacity = 0.14;
+    } else {
+      // 'dawn' — 4:00 AM Cool Dawn Mist + warm halogen work-zone light towers
+      scene.background.set('#1B2635');
+      scene.fog.color.set('#1B2635');
+      hemiLight.color.set('#9DC0E0');
+      hemiLight.groundColor.set('#4F453B');
+      hemiLight.intensity = 0.88;
+      sunLight.color.set('#FFD1A3');
+      sunLight.intensity = 1.95;
+      sunLight.position.set(42, 24, 26);
+      coolFill.color.set('#7BA8D6');
+      coolFill.intensity = 0.58;
+      glowMat.color.set('#FFF3C4');
+      towerLights.forEach((l) => (l.intensity = 46));
+      towerCones.forEach((c) => (c.visible = true));
+      screedLight.intensity = 30;
+      fogRibbonMat.opacity = 0.22;
+    }
+  }
 
   return {
     anchors,
     update(state, evalRes, timeSec) {
       const dt = Math.min(0.05, Math.max(0, timeSec - _lastTime));
       _lastTime = timeSec;
+
+      if (state.timeOfDay !== _lastTod) {
+        _lastTod = state.timeOfDay;
+        applyTimeOfDayLighting(state.timeOfDay);
+      }
 
       // Exact girder elevation profile yFunc(x) driven by live Euler-Bernoulli camber!
       const camberVis = evalRes.residualCamberIn * 0.34;

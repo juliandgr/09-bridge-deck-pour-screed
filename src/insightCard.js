@@ -53,11 +53,14 @@ export function initLiveInsightCard() {
     const statusLabel = stText?.textContent?.trim() || '';
     const title = PHENOMENA[mode] || statusLabel;
     const body = adv?.textContent?.trim() || '';
-    const chipPairs = metrics.map((m) => {
-      const lbl = m.querySelector('.lbl-full')?.textContent?.trim() || m.querySelector('.metric-label')?.textContent?.trim() || '';
-      const val = m.querySelector('.metric-value')?.textContent?.trim() || '';
-      return lbl && val ? `${lbl}: ${val}` : '';
-    }).filter(Boolean);
+    const chipPairs = [
+      window.__todLabel ? `Lighting: ${window.__todLabel}` : '',
+      ...metrics.map((m) => {
+        const lbl = m.querySelector('.lbl-full')?.textContent?.trim() || m.querySelector('.metric-label')?.textContent?.trim() || '';
+        const val = m.querySelector('.metric-value')?.textContent?.trim() || '';
+        return lbl && val ? `${lbl}: ${val}` : '';
+      }),
+    ].filter(Boolean);
 
     const sig = `${mode}|${statusLabel}|${body}|${chipPairs.join(',')}`;
     if (sig === lastSig) return;

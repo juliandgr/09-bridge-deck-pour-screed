@@ -1,5 +1,4 @@
-import * as THREE from 'three';
-import { formatEvap, formatInches } from './units.js';
+import { formatEvap, formatInches, formatTemp, formatWind } from './units.js';
 
 const PRESETS = {
   '1:1': {
@@ -27,6 +26,23 @@ function pickMimeType() {
     if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) return m;
   }
   return '';
+}
+
+function wrapText(ctx, text, maxWidth) {
+  const words = (text || '').split(/\s+/);
+  const lines = [];
+  let line = '';
+  for (const word of words) {
+    const test = line ? `${line} ${word}` : word;
+    if (ctx.measureText(test).width > maxWidth && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = test;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.slice(0, 2);
 }
 
 export class ShowcaseRecorder {
@@ -138,21 +154,66 @@ export class ShowcaseRecorder {
     ctx.drawImage(this.renderer.domElement, 0, 0, w, h);
 
     const s = h / 1080;
+    const pad = Math.round(28 * s);
+    const todLabel = window.__todLabel || '4:00 AM Dawn Mist';
+    const insight = window.__liveInsight || {};
+    const accent =
+      evalRes.overallStatus === 'fail' ? '#E54E42' : evalRes.overallStatus === 'warn' ? '#EAB238' : '#3FD6A4';
+
     ctx.save();
-    ctx.fillStyle = 'rgba(20, 27, 36, 0.88)';
+    // Top-left title & live lighting badge
+    ctx.fillStyle = 'rgba(16, 23, 32, 0.90)';
     ctx.beginPath();
-    ctx.roundRect(28 * s, 26 * s, 500 * s, 88 * s, 12 * s);
+    ctx.roundRect(pad, pad, 530 * s, 92 * s, 12 * s);
     ctx.fill();
-    ctx.fillStyle = '#F2F6FA';
-    ctx.font = `600 ${Math.round(24 * s)}px "Space Grotesk", sans-serif`;
-    ctx.fillText('Bridge Deck Pour & Screed', 48 * s, 64 * s);
     ctx.fillStyle = '#9FB3C8';
-    ctx.font = `500 ${Math.round(16 * s)}px "IBM Plex Mono", monospace`;
-    ctx.fillText(
-      `Evap ${formatEvap(evalRes.effEvap, state.unitSystem)}  ·  Camber ${formatInches(evalRes.residualCamberIn, state.unitSystem)}`,
-      48 * s,
-      94 * s
-    );
+    ctx.font = `600 ${Math.round(13 * s)}px "IBM Plex Mono", monospace`;
+    ctx.fillText(`CONCEPTUAL FIELD SIMULATION  ·  ${todLabel.toUpperCase()}`, pad + 20 * s, pad + 30 * s);
+    ctx.fillStyle = '#F2F6FA';
+    ctx.font = `700 ${Math.round(25 * s)}px "Space Grotesk", sans-serif`;
+    ctx.fillText('Bridge Deck Pour & Screed', pad + 20 * s, pad + 68 * s);
+
+    // Bottom Broadcast-Grade Live Phenomenon & Conditions Card (so viewers immediately know what's happening!)
+    const boxH = Math.round(146 * s);
+    const boxY = h - pad - boxH;
+    const boxW = w - pad * 2;
+    ctx.fillStyle = evalRes.overallStatus === 'fail' ? 'rgba(38, 16, 18, 0.94)' : 'rgba(15, 22, 30, 0.92)';
+    ctx.beginPath();
+    ctx.roundRect(pad, boxY, boxW, boxH, 14 * s);
+    ctx.fill();
+
+    // Left colored status stripe
+    ctx.fillStyle = accent;
+    ctx.fillRect(pad, boxY + 12 * s, 6 * s, boxH - 24 * s);
+
+    // Row 1: Phenomenon Title + Time-of-Day / Weather Strip
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(pad + 26 * s, boxY + 34 * s, 6 * s, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#F3F7FA';
+    ctx.font = `700 ${Math.round(21 * s)}px "Space Grotesk", sans-serif`;
+    ctx.fillText(insight.title || 'Bridge Deck Placement', pad + 42 * s, boxY + 41 * s);
+
+    const condLine = `${todLabel}  ·  Air ${formatTemp(state.ambientTempF, state.unitSystem)}  ·  Mix ${formatTemp(state.concreteTempF, state.unitSystem)}  ·  ${Math.round(state.relHumidityPct)}% RH  ·  Wind ${formatWind(state.windMph, state.unitSystem)}`;
+    ctx.fillStyle = '#B8CBE0';
+    ctx.font = `500 ${Math.round(14 * s)}px "IBM Plex Mono", monospace`;
+    ctx.fillText(condLine, pad + 24 * s, boxY + 68 * s);
+
+    // Row 2: Live Plain-English Explanation (1-2 wrapped lines)
+    ctx.fillStyle = '#DDE7F0';
+    ctx.font = `400 ${Math.round(15 * s)}px "Space Grotesk", sans-serif`;
+    const lines = wrapText(ctx, insight.body || '', boxW - 48 * s);
+    lines.forEach((ln, idx) => {
+      ctx.fillText(ln, pad + 24 * s, boxY + (96 + idx * 20) * s);
+    });
+
+    // Bottom-right key metrics & credit
+    const metricsLine = `Evap ${formatEvap(evalRes.effEvap, state.unitSystem)}  ·  Camber ${formatInches(evalRes.residualCamberIn, state.unitSystem)}  ·  ${state.foggerActive ? 'Fogger/Burlap ON' : 'No Wet Cure'}  ·  Created by Julian Gomez`;
+    ctx.fillStyle = 'rgba(184, 203, 224, 0.78)';
+    ctx.font = `500 ${Math.round(12 * s)}px "IBM Plex Mono", monospace`;
+    ctx.fillText(metricsLine, w - pad - 20 * s - ctx.measureText(metricsLine).width, boxY + boxH - 12 * s);
     ctx.restore();
 
     if (p >= 1) this.stop({ camera, controls, updateFrustum });

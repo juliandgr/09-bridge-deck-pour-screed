@@ -15,9 +15,15 @@ const isMobileViewport = () => window.innerWidth <= 780;
 // 1. STATE & PRESETS
 // =========================================================================
 const PRESETS = {
-  dawn:  { pourProgressPct: 68, pourSequence: 'balanced',      ambientTempF: 62, concreteTempF: 70, relHumidityPct: 72, windMph: 6,  foggerActive: true },
-  windy: { pourProgressPct: 76, pourSequence: 'end_to_end',    ambientTempF: 94, concreteTempF: 96, relHumidityPct: 24, windMph: 22, foggerActive: false },
-  sag:   { pourProgressPct: 86, pourSequence: 'midspan_first', ambientTempF: 78, concreteTempF: 86, relHumidityPct: 48, windMph: 14, foggerActive: false },
+  dawn:  { timeOfDay: 'dawn',   pourProgressPct: 68, pourSequence: 'balanced',      ambientTempF: 62, concreteTempF: 70, relHumidityPct: 72, windMph: 6,  foggerActive: true },
+  windy: { timeOfDay: 'midday', pourProgressPct: 76, pourSequence: 'end_to_end',    ambientTempF: 94, concreteTempF: 96, relHumidityPct: 24, windMph: 22, foggerActive: false },
+  sag:   { timeOfDay: 'dusk',   pourProgressPct: 86, pourSequence: 'midspan_first', ambientTempF: 78, concreteTempF: 86, relHumidityPct: 48, windMph: 14, foggerActive: false },
+};
+
+const TOD_LABELS = {
+  dawn:   '4:00 AM Dawn Mist',
+  midday: '2:00 PM Midday Sun',
+  dusk:   '6:30 PM Late Dusk',
 };
 
 const SEQ_LABELS = {
@@ -122,6 +128,7 @@ const tags = {
   cure: document.getElementById('tag-cure'),
 };
 
+const ctrlTod = document.getElementById('ctrl-tod');
 const ctrlPour = document.getElementById('ctrl-pour');
 const ctrlSeq = document.getElementById('ctrl-seq');
 const ctrlTemp = document.getElementById('ctrl-temp');
@@ -129,6 +136,7 @@ const ctrlCTemp = document.getElementById('ctrl-ctemp');
 const ctrlRh = document.getElementById('ctrl-rh');
 const ctrlWind = document.getElementById('ctrl-wind');
 
+const valTod = document.getElementById('val-tod');
 const valPour = document.getElementById('val-pour');
 const valSeq = document.getElementById('val-seq');
 const valTemp = document.getElementById('val-temp');
@@ -173,7 +181,9 @@ camBtns.forEach((btn) => {
 
 function syncReadouts() {
   const evalRes = evaluateDeckPour(state);
+  valTod.textContent = TOD_LABELS[state.timeOfDay] || '4:00 AM Dawn Mist';
   valPour.textContent = `${Math.round(state.pourProgressPct)}%`;
+  window.__todLabel = TOD_LABELS[state.timeOfDay] || '4:00 AM Dawn Mist';
   valSeq.textContent = SEQ_LABELS[state.pourSequence] || state.pourSequence;
   valTemp.textContent = formatTemp(state.ambientTempF, state.unitSystem);
   valCTemp.textContent = formatTemp(state.concreteTempF, state.unitSystem);
@@ -192,6 +202,7 @@ function applyPreset(name) {
   const p = PRESETS[name];
   if (!p) return;
   Object.assign(state, p);
+  ctrlTod.value = state.timeOfDay;
   ctrlPour.value = String(state.pourProgressPct);
   ctrlSeq.value = state.pourSequence;
   ctrlTemp.value = String(state.ambientTempF);
@@ -205,6 +216,7 @@ function applyPreset(name) {
 }
 
 presetBtns.forEach((b) => b.addEventListener('click', () => applyPreset(b.dataset.preset)));
+ctrlTod.addEventListener('change', () => { state.timeOfDay = ctrlTod.value; clearPresets(); renderer.shadowMap.needsUpdate = true; syncReadouts(); });
 ctrlPour.addEventListener('input', () => { state.pourProgressPct = Number(ctrlPour.value); clearPresets(); renderer.shadowMap.needsUpdate = true; syncReadouts(); });
 ctrlSeq.addEventListener('change', () => { state.pourSequence = ctrlSeq.value; clearPresets(); renderer.shadowMap.needsUpdate = true; syncReadouts(); });
 ctrlTemp.addEventListener('input', () => { state.ambientTempF = Number(ctrlTemp.value); clearPresets(); syncReadouts(); });
