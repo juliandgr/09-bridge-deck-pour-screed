@@ -1,0 +1,18 @@
+{
+  "name": "bridge-deck-pour-screed",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Standalone interactive 3D diorama illustrating bridge deck concrete pour sequencing, girder camber deflection, and ACI 305R evaporation risk.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}
